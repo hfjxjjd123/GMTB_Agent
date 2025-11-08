@@ -1,0 +1,19 @@
+# LangChain 관련 (최신 버전 사용)
+langchain>=1.0.0
+langchain-community>=0.2.0
+langchain-core>=0.2.0
+langgraph
+langchain-ollama>=0.1.0
+
+# OpenAI (decide_agent)
+openai>=1.0.0
+
+# HTTP 클라이언트 (decide_agent)
+aiohttp>=3.8.0
+
+# Binance API (trade_agent)
+python-binance>=1.0.19
+
+# 기타 유틸리티
+python-dotenv>=1.0.0
+

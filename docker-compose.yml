@@ -1,0 +1,85 @@
+services:
+  # Ollama 서비스 (선택사항 - 호스트에 Ollama가 이미 있으면 제거 가능)
+  ollama:
+    image: ollama/ollama:latest
+    container_name: gmtb_ollama
+    volumes:
+      - ollama_data:/root/.ollama
+    ports:
+      - "11434:11434"
+    restart: unless-stopped
+    networks:
+      - gmtb-network
+
+  prediction-server:
+    platform: linux/amd64
+    build:
+      context: ./prediction_server
+      dockerfile: Dockerfile
+    container_name: prediction-server
+    ports:
+      - "8000:8000"
+    environment:
+      - ENVIRONMENT=production
+      - DEBUG=false
+      - PYTHONPATH=/app
+      - TICK_INTERVAL=15
+      - MAX_CONCURRENT_REQUESTS=20
+      - BATCH_SIZE=32
+      - CUDA_VISIBLE_DEVICES=
+    volumes:
+      - ./prediction_server/results:/app/results:ro
+      - ./prediction_server/data:/app/data
+      - ./prediction_server/logs:/app/logs
+    restart: unless-stopped
+    networks:
+      - gmtb-network
+
+  # GMTB Agent 메인 서비스
+  gmtb_agent:
+    build:
+      context: ./gmtb_agent
+      dockerfile: Dockerfile
+    container_name: gmtb_agent
+    depends_on:
+      - ollama
+      - prediction-server
+    volumes:
+      # 개발 시 코드 변경을 반영하기 위한 볼륨 마운트
+      - .:/app
+    networks:
+      - gmtb-network
+    # .env 파일에서 환경 변수 로드
+    env_file:
+      - .env
+    environment:
+      # OpenAI API 키 (decide_agent에서 사용)
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      # Binance API 키 (trade_agent에서 사용)
+      - BINANCE_API_KEY=${BINANCE_API_KEY:-DiGZqDU3LVWe3oFkhZ6A5mYygdUmEar63bbjNtXPbBJWiepKGXPgsJ5gFyQDbkUM}
+      - BINANCE_SECRET_KEY=${BINANCE_SECRET_KEY:-ZqU7aWxuDt9kxg3CFnXlMDEq1OFgcKMSny7cD37s3eXZquPrOcNPVc0vCS7D8Fnw}
+      # 환경 설정
+      - ENV=${ENV:-development}
+      - PYTHONUNBUFFERED=1
+      - PYTHONFAULTHANDLER=1
+      # Ollama URL 설정 (Ollama를 Docker Compose로 실행하는 경우)
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://ollama:11434}
+      # Prediction Server URL 설정
+      - PREDICTION_SERVER_URL=${PREDICTION_SERVER_URL:-http://prediction-server:8000}
+    # Ollama가 호스트에서 실행 중인 경우에는 아래를 활성화:
+    # network_mode: "host"
+    # 또는 extra_hosts 사용:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    stdin_open: true
+    tty: true
+    restart: "no"
+    # 명령어는 Dockerfile의 CMD 사용 (또는 필요시 override)
+    # command: python main.py
+
+networks:
+  gmtb-network:
+    driver: bridge
+
+volumes:
+  ollama_data:
